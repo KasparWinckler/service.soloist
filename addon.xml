@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Kaspar Winckler -->
+<addon id="service.soloist" name="Soloist" version="0.0.1" provider-name="Kaspar Winckler">
+    <requires>
+        <import addon="xbmc.python" version="3.1.0"/>
+    </requires>
+    <extension point="xbmc.service" library="addon.py"/>
+    <extension point="xbmc.python.script" library="addon.py"/>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="en_GB">Spotify Soloist for LibreELEC</summary>
+        <description lang="en_GB">Soloist as a Spotify Connect service on LibreELEC.</description>
+        <platform>linux</platform>
+        <license>GPL-3.0-or-later</license>
+        <assets>
+            <icon>resources/images/icon.png</icon>
+            <fanart>resources/images/fanart.jpg</fanart>
+        </assets>
+    </extension>
+</addon>

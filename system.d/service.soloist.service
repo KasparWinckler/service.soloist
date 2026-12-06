@@ -1,0 +1,15 @@
+[Unit]
+Description=Spotify Soloist Service
+After=network-online.target sound.target pulseaudio.service kodi.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/bin/sh /storage/.kodi/addons/service.soloist/bin/soloist.sh service
+ExecStopPost=/bin/sh /storage/.kodi/addons/service.soloist/bin/soloist.sh stop_rtp
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=2
+
+[Install]
+WantedBy=kodi.target

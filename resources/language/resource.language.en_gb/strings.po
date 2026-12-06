@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Kaspar Winckler
+
+msgid ""
+msgstr ""
+"Language: en_GB\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgctxt "#32000"
+msgid "General"
+msgstr ""
+
+msgctxt "#32001"
+msgid "Spotify Connect"
+msgstr ""
+
+msgctxt "#32010"
+msgid "Set Spotify Soloist API key"
+msgstr ""
+
+msgctxt "#32011"
+msgid "Enter your Spotify Soloist developer API key and restart the service."
+msgstr ""
+
+msgctxt "#32012"
+msgid "API key saved successfully."
+msgstr ""
+
+msgctxt "#32013"
+msgid "Failed to save API key. Check the log for details."
+msgstr ""
+
+msgctxt "#32020"
+msgid "Device name"
+msgstr ""
+
+msgctxt "#32021"
+msgid "Name shown in Spotify Connect. Leave blank to use the system hostname."
+msgstr ""
+
+msgctxt "#32030"
+msgid "RTP audio port"
+msgstr ""
+
+msgctxt "#32031"
+msgid "UDP port used to stream multicast audio from PulseAudio to Kodi."
+msgstr ""
+
+msgctxt "#32040"
+msgid "RTP multicast address"
+msgstr ""
+
+msgctxt "#32041"
+msgid "Local multicast IPv4 address used to stream audio from PulseAudio to Kodi."
+msgstr ""

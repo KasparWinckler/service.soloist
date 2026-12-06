@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+    <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#191414"/>
+            <stop offset="100%" stop-color="#0E0E0E"/>
+        </linearGradient>
+        <radialGradient id="glow" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stop-color="#1DB954" stop-opacity="0.14"/>
+            <stop offset="100%" stop-color="#1DB954" stop-opacity="0"/>
+        </radialGradient>
+    </defs>
+
+    <rect width="1920" height="1080" fill="url(#bg)"/>
+    <rect width="1920" height="1080" fill="url(#glow)"/>
+
+    <!-- Watermark emblem reflecting the icon -->
+    <g transform="translate(704, 284)">
+        <!-- Vertical soundwave bars -->
+        <g fill="#1DB954" opacity="0.14">
+            <rect x="-180" y="216" width="14" height="80" rx="7"/>
+            <rect x="-154" y="186" width="14" height="140" rx="7"/>
+            <rect x="-128" y="156" width="14" height="200" rx="7"/>
+            <rect x="-102" y="196" width="14" height="120" rx="7"/>
+            <rect x="-76" y="136" width="14" height="240" rx="7"/>
+            <rect x="-50" y="176" width="14" height="160" rx="7"/>
+            <rect x="-24" y="206" width="14" height="100" rx="7"/>
+            <rect x="2" y="146" width="14" height="220" rx="7"/>
+            <rect x="28" y="186" width="14" height="140" rx="7"/>
+            <rect x="470" y="186" width="14" height="140" rx="7"/>
+            <rect x="496" y="146" width="14" height="220" rx="7"/>
+            <rect x="522" y="206" width="14" height="100" rx="7"/>
+            <rect x="548" y="176" width="14" height="160" rx="7"/>
+            <rect x="574" y="136" width="14" height="240" rx="7"/>
+            <rect x="600" y="196" width="14" height="120" rx="7"/>
+            <rect x="626" y="156" width="14" height="200" rx="7"/>
+            <rect x="652" y="186" width="14" height="140" rx="7"/>
+            <rect x="678" y="216" width="14" height="80" rx="7"/>
+        </g>
+
+        <!-- Subtle outlined smiling face -->
+        <circle cx="256" cy="256" r="168" fill="#1DB954" fill-opacity="0.10" stroke="#1DB954" stroke-width="10" stroke-opacity="0.24"/>
+        <path d="M180 228c14-20 34-20 48 0" fill="none" stroke="#1DB954" stroke-width="18" stroke-linecap="round" opacity="0.24"/>
+        <path d="M284 228c14-20 34-20 48 0" fill="none" stroke="#1DB954" stroke-width="18" stroke-linecap="round" opacity="0.24"/>
+        <path d="M186 286c38 46 102 46 140 0" fill="none" stroke="#1DB954" stroke-width="20" stroke-linecap="round" opacity="0.24"/>
+    </g>
+</svg>
