@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Kaspar Winckler -->
-<addon id="service.soloist" name="Soloist" version="0.0.1" provider-name="Kaspar Winckler">
+<addon id="service.soloist" name="Soloist" version="0.0.2" provider-name="Kaspar Winckler">
     <requires>
         <import addon="xbmc.python" version="3.1.0"/>
     </requires>
