@@ -26,6 +26,8 @@ A lightweight Kodi service add-on for **LibreELEC** that turns your Kodi device 
 
 ### Optional settings
 * **Device name:** Custom name shown in Spotify Connect (defaults to your system hostname).
+* **Force binary update:** Deletes the cached Soloist binary and restarts the service to download it again.
+* **Show Soloist binary info:** Displays the version and dynamic dependency information recorded at the last download.
 
 ---
 

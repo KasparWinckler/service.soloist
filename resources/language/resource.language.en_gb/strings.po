@@ -67,3 +67,19 @@ msgstr ""
 msgctxt "#32052"
 msgid "Soloist binary information is not available yet. It is created after a successful download."
 msgstr ""
+
+msgctxt "#32053"
+msgid "Soloist binary updated successfully."
+msgstr ""
+
+msgctxt "#32054"
+msgid "Soloist binary update failed. Check the log for details."
+msgstr ""
+
+msgctxt "#32055"
+msgid "Force binary update"
+msgstr ""
+
+msgctxt "#32056"
+msgid "Delete the cached Soloist binary and restart the service to download it again."
+msgstr ""

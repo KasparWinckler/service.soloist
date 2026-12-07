@@ -21,6 +21,7 @@ ADDON_ICON = ADDON.getAddonInfo("icon")
 ADDON_FANART = ADDON.getAddonInfo("fanart")
 ADDON_PATH = ADDON.getAddonInfo("path")
 ADDON_DATA = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
+SOLOIST_SCRIPT = os.path.join(ADDON_PATH, "bin", "soloist.sh")
 
 SDP_FILE = "/tmp/soloist.sdp"
 WS_ADDR_FILE = os.path.join(ADDON_DATA, "data", "ws.addr")
@@ -36,7 +37,7 @@ def log(msg, level=xbmc.LOGINFO):
 
 def systemctl(action):
     log(f"{action.capitalize()}ing {ADDON_ID}.service")
-    subprocess.run(["systemctl", action, f"{ADDON_ID}.service"], check=False)
+    subprocess.run(["/bin/sh", SOLOIST_SCRIPT, action], check=False)
 
 
 def setup_api_key():
@@ -46,9 +47,8 @@ def setup_api_key():
     if not api_key:
         return
 
-    script = os.path.join(ADDON_PATH, "bin", "soloist.sh")
     res = subprocess.run(
-        ["/bin/sh", script, "setup-api-key"],
+        ["/bin/sh", SOLOIST_SCRIPT, "setup-api-key"],
         input=f"{api_key}\n",
         capture_output=True,
         text=True,
@@ -56,13 +56,32 @@ def setup_api_key():
     )
 
     if res.returncode == 0:
-        systemctl("restart")
         dialog.notification(ADDON_NAME, addon.getLocalizedString(32012))
     else:
         err = (res.stderr or res.stdout or "").strip()
         log(f"setup-api-key failed (rc={res.returncode}): {err}", xbmc.LOGERROR)
         dialog.notification(
             ADDON_NAME, addon.getLocalizedString(32013), xbmcgui.NOTIFICATION_ERROR
+        )
+
+
+def force_update():
+    addon = xbmcaddon.Addon()
+    dialog = xbmcgui.Dialog()
+    res = subprocess.run(
+        ["/bin/sh", SOLOIST_SCRIPT, "update"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    if res.returncode == 0:
+        dialog.notification(ADDON_NAME, addon.getLocalizedString(32053))
+    else:
+        err = (res.stderr or res.stdout or "").strip()
+        log(f"Soloist binary update failed (rc={res.returncode}): {err}", xbmc.LOGERROR)
+        dialog.notification(
+            ADDON_NAME, addon.getLocalizedString(32054), xbmcgui.NOTIFICATION_ERROR
         )
 
 
@@ -292,6 +311,9 @@ def run():
         return
     if "show-info" in sys.argv[1:]:
         show_info()
+        return
+    if "force-update" in sys.argv[1:]:
+        force_update()
         return
 
     player = SoloistPlayer()

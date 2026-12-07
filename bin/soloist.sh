@@ -134,12 +134,23 @@ get_soloist() {
     mv "${FILE_INFO}.tmp" "${FILE_INFO}"
 }
 
-[ "$1" != "stop_rtp" ] && get_soloist
-
-case "$1" in
+case "${1:-}" in
     stop_rtp)
         stop_rtp
+        exit 0
         ;;
+    start|stop|restart)
+        exec systemctl "$1" "${SERVICE}"
+        ;;
+    update)
+        rm -f "${SOLOIST}" || exit 1
+        exec systemctl restart "${SERVICE}"
+        ;;
+esac
+
+get_soloist
+
+case "${1:-}" in
     ctl)
         exec "${SOLOIST}" "${@}" --data-dir "${DIR_DATA}"
         ;;
@@ -162,7 +173,13 @@ case "$1" in
             --cache-dir "${DIR_CACHE}"
         ;;
     setup-api-key)
-        exec "${SOLOIST}" "${@}" --data-dir "${DIR_DATA}"
+        "${SOLOIST}" "${@}" --data-dir "${DIR_DATA}"
+        rc=$?
+        if [ "${rc}" -ne 0 ]; then
+            exit "${rc}"
+        fi
+        systemctl restart "${SERVICE}"
+        exit $?
         ;;
     *)
         exec "${SOLOIST}" "${@}" --data-dir "${DIR_DATA}" --cache-dir "${DIR_CACHE}"
