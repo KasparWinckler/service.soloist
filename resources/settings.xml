@@ -5,21 +5,6 @@
     <section id="service.soloist">
         <category id="general" label="32000" help="">
             <group id="1" label="32001">
-                <setting id="setup_api_key" type="action" label="32010" help="32011">
-                    <level>0</level>
-                    <data>RunScript(service.soloist, setup-api-key)</data>
-                    <control type="button" format="action"/>
-                </setting>
-                <setting id="force_update" type="action" label="32055" help="32056">
-                    <level>0</level>
-                    <data>RunScript(service.soloist, force-update)</data>
-                    <control type="button" format="action"/>
-                </setting>
-                <setting id="show_info" type="action" label="32050" help="32051">
-                    <level>0</level>
-                    <data>RunScript(service.soloist, show-info)</data>
-                    <control type="button" format="action"/>
-                </setting>
                 <setting id="device_name" type="string" label="32020" help="32021">
                     <level>0</level>
                     <default/>
@@ -40,6 +25,25 @@
                     <control type="edit" format="integer">
                         <heading>32030</heading>
                     </control>
+                </setting>
+                <setting id="setup_api_key" type="action" label="32010" help="32011">
+                    <level>0</level>
+                    <data>RunScript(service.soloist, setup-api-key)</data>
+                    <control type="button" format="action"/>
+                </setting>
+            </group>
+        </category>
+        <category id="system" label="32060" help="">
+            <group id="2" label="32061">
+                <setting id="show_info" type="action" label="32050" help="32051">
+                    <level>0</level>
+                    <data>RunScript(service.soloist, show-info)</data>
+                    <control type="button" format="action"/>
+                </setting>
+                <setting id="force_update" type="action" label="32055" help="32056">
+                    <level>0</level>
+                    <data>RunScript(service.soloist, force-update)</data>
+                    <control type="button" format="action"/>
                 </setting>
             </group>
         </category>

@@ -21,7 +21,7 @@ msgid "Set Spotify Soloist API key"
 msgstr ""
 
 msgctxt "#32011"
-msgid "Enter your Spotify Soloist developer API key and restart the service."
+msgid "Enter your Spotify Soloist developer API key. The service restarts after the key is saved."
 msgstr ""
 
 msgctxt "#32012"
@@ -82,4 +82,12 @@ msgstr ""
 
 msgctxt "#32056"
 msgid "Delete the cached Soloist binary and restart the service to download it again."
+msgstr ""
+
+msgctxt "#32060"
+msgid "System"
+msgstr ""
+
+msgctxt "#32061"
+msgid "Soloist binary"
 msgstr ""
