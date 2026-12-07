@@ -313,8 +313,11 @@ def service():
 
 
 def script():
-    command = sys.argv[1] if len(sys.argv) > 1 else ""
-    match command:
+    if len(sys.argv) < 2:
+        xbmcaddon.Addon().openSettings()
+        return
+
+    match sys.argv[1]:
         case "force-update":
             force_update()
         case "setup-api-key":
@@ -322,4 +325,4 @@ def script():
         case "show-info":
             show_info()
         case _:
-            log(f"Unknown script command: {command!r}", xbmc.LOGWARNING)
+            log(f"Unknown script command: {sys.argv[1]!r}", xbmc.LOGWARNING)
