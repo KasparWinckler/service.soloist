@@ -306,14 +306,14 @@ def run_observer(monitor, player):
 
 
 def run():
-    if "setup-api-key" in sys.argv[1:]:
-        setup_api_key()
-        return
-    if "show-info" in sys.argv[1:]:
-        show_info()
-        return
-    if "force-update" in sys.argv[1:]:
-        force_update()
+    actions = {
+        "force-update": force_update,
+        "setup-api-key": setup_api_key,
+        "show-info": show_info,
+    }
+    action = actions.get(sys.argv[1] if len(sys.argv) > 1 else "")
+    if action:
+        action()
         return
 
     player = SoloistPlayer()
