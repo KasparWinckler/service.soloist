@@ -55,3 +55,15 @@ msgstr ""
 msgctxt "#32041"
 msgid "Local multicast IPv4 address used to stream audio from PulseAudio to Kodi."
 msgstr ""
+
+msgctxt "#32050"
+msgid "Show Soloist binary info"
+msgstr ""
+
+msgctxt "#32051"
+msgid "Display the Soloist version and dynamic dependency information from the last download."
+msgstr ""
+
+msgctxt "#32052"
+msgid "Soloist binary information is not available yet. It is created after a successful download."
+msgstr ""

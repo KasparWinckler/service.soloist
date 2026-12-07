@@ -66,6 +66,19 @@ def setup_api_key():
         )
 
 
+def show_info():
+    dialog = xbmcgui.Dialog()
+    info_path = os.path.join(ADDON_DATA, "bin", "soloist.info")
+    try:
+        with open(info_path, encoding="utf-8") as info_file:
+            info = info_file.read()
+    except OSError:
+        dialog.ok(ADDON_NAME, xbmcaddon.Addon().getLocalizedString(32052))
+        return
+
+    dialog.textviewer(xbmcaddon.Addon().getLocalizedString(32050), info)
+
+
 def _parse_item(item):
     if not item:
         return "Spotify Connect", "", "", DEFAULT_ART
@@ -276,6 +289,9 @@ def run_observer(monitor, player):
 def run():
     if "setup-api-key" in sys.argv[1:]:
         setup_api_key()
+        return
+    if "show-info" in sys.argv[1:]:
+        show_info()
         return
 
     player = SoloistPlayer()

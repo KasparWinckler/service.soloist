@@ -10,6 +10,11 @@
                     <data>RunScript(service.soloist, setup-api-key)</data>
                     <control type="button" format="action"/>
                 </setting>
+                <setting id="show_info" type="action" label="32050" help="32051">
+                    <level>0</level>
+                    <data>RunScript(service.soloist, show-info)</data>
+                    <control type="button" format="action"/>
+                </setting>
                 <setting id="device_name" type="string" label="32020" help="32021">
                     <level>0</level>
                     <default/>
