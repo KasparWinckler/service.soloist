@@ -305,18 +305,21 @@ def run_observer(monitor, player):
             break
 
 
-def run():
-    actions = {
-        "force-update": force_update,
-        "setup-api-key": setup_api_key,
-        "show-info": show_info,
-    }
-    action = actions.get(sys.argv[1] if len(sys.argv) > 1 else "")
-    if action:
-        action()
-        return
-
+def service():
     player = SoloistPlayer()
     monitor = SoloistMonitor(player)
     threading.Thread(target=run_observer, args=(monitor, player), daemon=True).start()
     monitor.waitForAbort()
+
+
+def script():
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
+    match command:
+        case "force-update":
+            force_update()
+        case "setup-api-key":
+            setup_api_key()
+        case "show-info":
+            show_info()
+        case _:
+            log(f"Unknown script command: {command!r}", xbmc.LOGWARNING)

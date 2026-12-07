@@ -5,8 +5,8 @@
     <requires>
         <import addon="xbmc.python" version="3.1.0"/>
     </requires>
-    <extension point="xbmc.service" library="addon.py"/>
-    <extension point="xbmc.python.script" library="addon.py"/>
+    <extension point="xbmc.service" library="service.py"/>
+    <extension point="xbmc.python.script" library="script.py"/>
     <extension point="xbmc.addon.metadata">
         <summary lang="en_GB">Spotify Soloist for LibreELEC</summary>
         <description lang="en_GB">Soloist as a Spotify Connect service on LibreELEC.</description>
