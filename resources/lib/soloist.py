@@ -274,7 +274,7 @@ def run_observer(monitor, player):
 
 
 def run():
-    if "setup_api_key" in sys.argv[1:]:
+    if "setup-api-key" in sys.argv[1:]:
         setup_api_key()
         return
 
