@@ -125,12 +125,12 @@ get_soloist() {
         exit 1
     fi
 
-    if ! "${SOLOIST}" --version > "${FILE_INFO}.tmp" || \
-       ! readelf -d "${SOLOIST}" >> "${FILE_INFO}.tmp"; then
+    if ! "${SOLOIST}" --version > "${FILE_INFO}.tmp"; then
         echo "Failed to inspect downloaded soloist binary"
         rm -f "${FILE_INFO}.tmp"
         exit 1
     fi
+    LD_LIBRARY_PATH=/usr/lib ldd "${SOLOIST}" >> "${FILE_INFO}.tmp" 2>&1
     mv "${FILE_INFO}.tmp" "${FILE_INFO}"
 }
 

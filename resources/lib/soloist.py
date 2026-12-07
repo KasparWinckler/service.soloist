@@ -95,7 +95,7 @@ def show_info():
         dialog.ok(ADDON_NAME, xbmcaddon.Addon().getLocalizedString(32052))
         return
 
-    dialog.textviewer(xbmcaddon.Addon().getLocalizedString(32050), info)
+    dialog.textviewer(xbmcaddon.Addon().getLocalizedString(32050), info, usemono=True)
 
 
 def _parse_item(item):
