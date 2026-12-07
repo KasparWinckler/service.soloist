@@ -35,15 +35,18 @@ def log(msg, level=xbmc.LOGINFO):
     xbmc.log(f"{ADDON_ID}: {msg}", level)
 
 
+def STRING(string_id):
+    return ADDON.getLocalizedString(string_id)
+
+
 def systemctl(action):
     log(f"{action.capitalize()}ing {ADDON_ID}.service")
     subprocess.run(["/bin/sh", SOLOIST_SCRIPT, action], check=False)
 
 
 def setup_api_key():
-    addon = xbmcaddon.Addon()
     dialog = xbmcgui.Dialog()
-    api_key = dialog.input(addon.getLocalizedString(32010)).strip()
+    api_key = dialog.input(STRING(32010)).strip()
     if not api_key:
         return
 
@@ -56,17 +59,16 @@ def setup_api_key():
     )
 
     if res.returncode == 0:
-        dialog.notification(ADDON_NAME, addon.getLocalizedString(32012))
+        dialog.notification(ADDON_NAME, STRING(32012))
     else:
         err = (res.stderr or res.stdout or "").strip()
         log(f"setup-api-key failed (rc={res.returncode}): {err}", xbmc.LOGERROR)
         dialog.notification(
-            ADDON_NAME, addon.getLocalizedString(32013), xbmcgui.NOTIFICATION_ERROR
+            ADDON_NAME, STRING(32013), xbmcgui.NOTIFICATION_ERROR
         )
 
 
 def force_update():
-    addon = xbmcaddon.Addon()
     dialog = xbmcgui.Dialog()
     res = subprocess.run(
         ["/bin/sh", SOLOIST_SCRIPT, "update"],
@@ -76,12 +78,12 @@ def force_update():
     )
 
     if res.returncode == 0:
-        dialog.notification(ADDON_NAME, addon.getLocalizedString(32053))
+        dialog.notification(ADDON_NAME, STRING(32053))
     else:
         err = (res.stderr or res.stdout or "").strip()
         log(f"Soloist binary update failed (rc={res.returncode}): {err}", xbmc.LOGERROR)
         dialog.notification(
-            ADDON_NAME, addon.getLocalizedString(32054), xbmcgui.NOTIFICATION_ERROR
+            ADDON_NAME, STRING(32054), xbmcgui.NOTIFICATION_ERROR
         )
 
 
@@ -92,10 +94,10 @@ def show_info():
         with open(info_path, encoding="utf-8") as info_file:
             info = info_file.read()
     except OSError:
-        dialog.ok(ADDON_NAME, xbmcaddon.Addon().getLocalizedString(32052))
+        dialog.ok(ADDON_NAME, STRING(32052))
         return
 
-    dialog.textviewer(xbmcaddon.Addon().getLocalizedString(32050), info, usemono=True)
+    dialog.textviewer(STRING(32050), info, usemono=True)
 
 
 def _parse_item(item):
