@@ -15,6 +15,7 @@ DIR_DATA="${ADDON_HOME}/data"
 mkdir -p "${DIR_BIN}" "${DIR_CACHE}" "${DIR_DATA}" || exit "${EXIT_NO_RESTART}"
 
 SOLOIST="${DIR_BIN}/soloist"
+FILE_INFO="${DIR_BIN}/soloist.info"
 FILE_SDP="/tmp/soloist.sdp"
 FILE_MODULES="/tmp/service.soloist.pactl"
 FILE_MULTICAST="/tmp/service.soloist.multicast"
@@ -123,6 +124,14 @@ get_soloist() {
         echo "Failed to download or extract soloist"
         exit 1
     fi
+
+    if ! "${SOLOIST}" --version > "${FILE_INFO}.tmp" || \
+       ! readelf -d "${SOLOIST}" >> "${FILE_INFO}.tmp"; then
+        echo "Failed to inspect downloaded soloist binary"
+        rm -f "${FILE_INFO}.tmp"
+        exit 1
+    fi
+    mv "${FILE_INFO}.tmp" "${FILE_INFO}"
 }
 
 [ "$1" != "stop_rtp" ] && get_soloist
