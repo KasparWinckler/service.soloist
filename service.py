@@ -6,6 +6,6 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "resources", "lib"))
 
-from soloist import service
+from service import run
 
-service()
+run()

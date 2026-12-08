@@ -1,0 +1,448 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Kaspar Winckler
+
+import json
+import os
+import queue
+import subprocess
+import threading
+
+import xbmc
+import xbmcaddon
+import xbmcgui
+import xbmcvfs
+
+ADDON = xbmcaddon.Addon()
+ADDON_ID = ADDON.getAddonInfo("id")
+ADDON_ICON = ADDON.getAddonInfo("icon")
+ADDON_FANART = ADDON.getAddonInfo("fanart")
+ADDON_DATA = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
+
+WS_ADDR_FILE = os.path.join(ADDON_DATA, "data", "ws.addr")
+WS_PORT_FILE = os.path.join(ADDON_DATA, "data", "ws.port")
+
+DEFAULT_ART = {"thumb": ADDON_ICON, "icon": ADDON_ICON, "fanart": ADDON_FANART}
+COVER_SIZES = ("xlarge", "large", "default", "small")
+
+
+def log(msg, level=xbmc.LOGINFO):
+    xbmc.log(f"{ADDON_ID}: {msg}", level)
+
+
+def read_config():
+    return (
+        ADDON.getSetting("device_name").strip(),
+        ADDON.getSetting("rtp_addr").strip() or "224.0.0.56",
+        ADDON.getSetting("rtp_port").strip() or "34543",
+    )
+
+
+def parse_item(item):
+    if not item:
+        return "Spotify Connect", "", "", DEFAULT_ART
+
+    dec = item.get("decorations") or {}
+    title = (dec.get("identity") or {}).get("name") or "Spotify Connect"
+
+    artists = []
+    for creator in dec.get("creators") or []:
+        entity = creator.get("entity") or {}
+        name = ((entity.get("decorations") or {}).get("identity") or {}).get("name")
+        if name:
+            artists.append(name)
+
+    parent = (dec.get("parent") or {}).get("entity") or {}
+    album = ((parent.get("decorations") or {}).get("identity") or {}).get("name") or ""
+
+    covers = {
+        c["size"]: c["url"]
+        for c in (dec.get("visual_identity") or {}).get("cover") or []
+        if c.get("size") and c.get("url")
+    }
+    thumb = next((covers[size] for size in COVER_SIZES if size in covers), "")
+    art = {"thumb": thumb, "icon": thumb, "fanart": thumb} if thumb else DEFAULT_ART
+
+    return title, ", ".join(artists), album, art
+
+
+class SoloistPlayer(xbmc.Player):
+    """Bridges Spotify Soloist (WebSocket + PulseAudio RTP) and Kodi's player.
+
+    Flag            | Tracks / Why it cannot be derived
+    ----------------|-------------------------------------------------------------
+    is_active       | Spotify Connect selected this device (wakes PulseAudio sink
+                    | before soloist can transition to "playing").
+    is_playing      | Soloist WebSocket status == "playing".
+    is_starting     | self.play() called, awaiting onAVStarted() (prevents
+                    | duplicate play() calls while inputstream.ffmpeg buffers).
+    was_soloist     | Kodi was playing Soloist (Kodi clears getPlayingFile()
+                    | before onPlayBackStopped(), so is_soloist() is False).
+    service_stopped | service.soloist stopped while local media plays; triggers
+                    | service restart when local playback finishes.
+    """
+
+    def __init__(self, monitor):
+        super().__init__()
+        self.monitor = monitor
+        self.ws = None
+        self.is_active = False
+        self.is_playing = False
+        self.is_starting = False
+        self.was_soloist = False
+        self.track_uri = None
+        self.pending_metadata = None
+        self.rtp_url = self.read_rtp_url()
+
+        was_soloist = self.is_soloist()
+        self.service_stopped = self.isPlaying() and not was_soloist
+
+        self.item = xbmcgui.ListItem(offscreen=True)
+        self.item.setMimeType("application/sdp")
+        self.item.setProperty("inputstream", "inputstream.ffmpeg")
+        self.item.setProperty("isrealtimestream", "true")
+        self.item.setLabel("Spotify Connect")
+        self.item.setArt(DEFAULT_ART)
+        self.tag = self.item.getMusicInfoTag()
+
+        self.lock = threading.Lock()
+        self.sync_queue = queue.Queue()
+
+        self.systemctl_cond = threading.Condition()
+        self.systemctl_action = None
+        self.systemctl_closing = False
+        self.systemctl_thread = threading.Thread(
+            target=self.systemctl_worker, daemon=True
+        )
+        self.systemctl_thread.start()
+
+        if was_soloist:
+            self.stop()
+        if self.service_stopped:
+            self.systemctl("stop")
+
+    @staticmethod
+    def read_rtp_url(config=None):
+        _, addr, port = config or read_config()
+        return f"rtp://{addr}:{port}"
+
+    @staticmethod
+    def unsuspend_sink():
+        subprocess.run(
+            ["pactl", "suspend-sink", ADDON_ID, "0"],
+            capture_output=True,
+            check=False,
+        )
+
+    def systemctl_worker(self):
+        while True:
+            with self.systemctl_cond:
+                while self.systemctl_action is None and not self.systemctl_closing:
+                    self.systemctl_cond.wait()
+                if self.systemctl_closing:
+                    return
+                action = self.systemctl_action
+                self.systemctl_action = None
+
+            log(f"systemctl {action} {ADDON_ID}")
+            res = subprocess.run(
+                ["systemctl", action, ADDON_ID],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if res.returncode != 0:
+                err = (res.stderr or res.stdout or "").strip()
+                log(f"{action} failed (rc={res.returncode}): {err}", xbmc.LOGERROR)
+
+    def systemctl(self, action):
+        with self.systemctl_cond:
+            if not self.systemctl_closing:
+                self.systemctl_action = action
+                self.systemctl_cond.notify()
+
+    def close(self):
+        with self.lock:
+            ws = self.ws
+        if ws:
+            try:
+                ws.close()
+            except Exception:
+                pass
+        with self.systemctl_cond:
+            self.systemctl_closing = True
+            self.systemctl_cond.notify()
+        self.systemctl_thread.join(timeout=2.0)
+
+    def request_sync(self, cmd="sync"):
+        self.sync_queue.put(cmd)
+
+    def send_command(self, command, **kwargs):
+        with self.lock:
+            ws = self.ws
+        if not ws:
+            return
+        try:
+            ws.send(json.dumps({"type": "command", "command": command, **kwargs}))
+        except Exception as e:
+            log(f"Command '{command}' failed: {e}", xbmc.LOGDEBUG)
+
+    def is_soloist(self):
+        try:
+            return self.isPlaying() and self.getPlayingFile().rstrip(
+                "/"
+            ) == self.rtp_url.rstrip("/")
+        except Exception:
+            return False
+
+    def update_metadata(self, item):
+        uri = item.get("uri") if item else None
+        with self.lock:
+            if uri == self.track_uri:
+                return
+            self.track_uri = uri
+            self.pending_metadata = parse_item(item)
+
+        self.request_sync("metadata")
+
+    def apply_metadata(self):
+        if self.monitor.abortRequested():
+            return
+        with self.lock:
+            meta = self.pending_metadata
+            self.pending_metadata = None
+        if not meta:
+            return
+
+        title, artist, album, art = meta
+        self.item.setLabel(title)
+        self.item.setArt(art)
+        self.tag.setTitle(title)
+        self.tag.setArtist(artist)
+        self.tag.setAlbum(album)
+
+        if self.is_soloist():
+            self.updateInfoTag(self.item)
+
+    def sync(self):
+        if self.monitor.abortRequested():
+            return
+
+        action = None
+        rtp_url = None
+        wake_sink = False
+
+        with self.lock:
+            if not self.is_active:
+                if self.is_starting or self.was_soloist or self.is_soloist():
+                    self.is_starting = False
+                    self.was_soloist = False
+                    action = "stop"
+            elif not self.is_starting and not self.isPlaying() and self.ws is not None:
+                wake_sink = True
+                if self.is_playing:
+                    self.is_starting = True
+                    rtp_url = self.rtp_url
+                    self.item.setPath(rtp_url)
+                    action = "play"
+
+        if self.monitor.abortRequested():
+            return
+
+        if wake_sink:
+            self.unsuspend_sink()
+
+        if action == "stop":
+            log("Stopping Soloist stream")
+            self.stop()
+        elif action == "play":
+            log(f"Starting Soloist stream ({rtp_url})")
+            self.play(rtp_url, self.item)
+
+    def onAVStarted(self):
+        with self.lock:
+            self.is_starting = False
+            if self.is_soloist():
+                self.was_soloist = True
+                return
+
+            self.was_soloist = False
+            self.is_active = False
+            self.is_playing = False
+            if not self.service_stopped:
+                self.service_stopped = True
+                self.systemctl("stop")
+
+    def on_playback_finish(self, user_stopped=False):
+        try:
+            if self.isPlaying() and self.getPlayingFile().rstrip("/") not in (
+                "",
+                self.rtp_url.rstrip("/"),
+            ):
+                return
+        except Exception:
+            pass
+
+        should_deactivate = False
+        should_start = False
+
+        with self.lock:
+            was_soloist = self.was_soloist or self.is_starting
+            self.is_starting = False
+            self.was_soloist = False
+
+            if user_stopped and was_soloist and self.is_active:
+                self.is_active = False
+                self.is_playing = False
+                should_deactivate = True
+            elif self.service_stopped:
+                self.service_stopped = False
+                should_start = True
+
+        if should_deactivate:
+            log("Playback stopped in Kodi; deactivating Soloist")
+            self.send_command("deactivate")
+        elif should_start:
+            self.systemctl("start")
+
+    def onPlayBackStopped(self):
+        self.on_playback_finish(user_stopped=True)
+
+    def onPlayBackEnded(self):
+        self.on_playback_finish(user_stopped=False)
+
+    def onPlayBackError(self):
+        self.on_playback_finish(user_stopped=False)
+
+
+class SoloistMonitor(xbmc.Monitor):
+    def __init__(self):
+        super().__init__()
+        self.player = None
+        self.config = read_config()
+
+    def onSettingsChanged(self):
+        if not self.player:
+            return
+        new_config = read_config()
+        if new_config == self.config:
+            return
+        self.config = new_config
+
+        with self.player.lock:
+            self.player.rtp_url = self.player.read_rtp_url(new_config)
+            if (
+                self.player.is_starting
+                or self.player.was_soloist
+                or self.player.is_soloist()
+            ):
+                self.player.is_active = False
+                self.player.is_playing = False
+                self.player.is_starting = False
+                self.player.was_soloist = False
+                self.player.request_sync()
+            if not self.player.service_stopped:
+                self.player.systemctl("restart")
+
+
+def read_ws_url():
+    try:
+        with open(WS_ADDR_FILE, encoding="utf-8") as f:
+            addr = f.read().strip()
+        with open(WS_PORT_FILE, encoding="utf-8") as f:
+            port = int(f.read().strip())
+        return f"ws://{addr}:{port}" if addr and port > 0 else None
+    except Exception:
+        return None
+
+
+def handle_event(player, event):
+    match event:
+        case {"type": "auth_state" | "device_changed", "is_active": is_active}:
+            new_active = bool(is_active)
+            with player.lock:
+                changed = new_active != player.is_active
+                player.is_active = new_active
+            if changed or event["type"] == "auth_state":
+                player.request_sync()
+        case {"type": "playback_state", "is_active": is_active, "status": status}:
+            new_active = bool(is_active)
+            with player.lock:
+                changed = new_active != player.is_active
+                player.is_active = new_active
+                if status != "buffering":
+                    new_playing = status == "playing"
+                    changed = changed or (new_playing != player.is_playing)
+                    player.is_playing = new_playing
+            player.update_metadata(event.get("item"))
+            if changed:
+                player.request_sync()
+        case {"type": "playback_changed", "status": status} if status != "buffering":
+            new_playing = status == "playing"
+            with player.lock:
+                changed = new_playing != player.is_playing
+                player.is_playing = new_playing
+            if changed:
+                player.request_sync()
+        case {"type": "track_changed", "item": item}:
+            player.update_metadata(item)
+
+
+def run_observer(monitor, player):
+    from websockets.sync.client import connect
+
+    while not monitor.abortRequested():
+        ws_url = read_ws_url()
+        if not ws_url:
+            if monitor.waitForAbort(1.0):
+                break
+            continue
+
+        try:
+            with connect(ws_url, open_timeout=1.0, close_timeout=1.0) as ws:
+                with player.lock:
+                    player.ws = ws
+                log(f"Connected to {ws_url}")
+                for raw in ws:
+                    if monitor.abortRequested():
+                        break
+                    handle_event(player, json.loads(raw))
+        except Exception as e:
+            log(f"WebSocket disconnected: {e}", xbmc.LOGDEBUG)
+        finally:
+            with player.lock:
+                player.ws = None
+                player.is_active = False
+                player.is_playing = False
+            if not monitor.abortRequested():
+                player.request_sync()
+
+        if monitor.waitForAbort(2.0):
+            break
+
+
+def run():
+    monitor = SoloistMonitor()
+    player = SoloistPlayer(monitor)
+    monitor.player = player
+
+    observer = threading.Thread(
+        target=run_observer, args=(monitor, player), daemon=True
+    )
+    observer.start()
+
+    while not monitor.abortRequested():
+        while True:
+            try:
+                cmd = player.sync_queue.get_nowait()
+            except queue.Empty:
+                break
+            if cmd == "metadata":
+                player.apply_metadata()
+            else:
+                player.sync()
+
+        if monitor.waitForAbort(0.1):
+            break
+
+    player.close()
+    observer.join(timeout=2.0)

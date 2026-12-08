@@ -15,19 +15,28 @@ DIR_DATA="${ADDON_HOME}/data"
 mkdir -p "${DIR_BIN}" "${DIR_CACHE}" "${DIR_DATA}" || exit "${EXIT_NO_RESTART}"
 
 SOLOIST="${DIR_BIN}/soloist"
-FILE_INFO="${DIR_BIN}/soloist.info"
-FILE_SDP="/tmp/soloist.sdp"
-FILE_MODULES="/tmp/service.soloist.pactl"
 FILE_MULTICAST="/tmp/service.soloist.multicast"
 
-stop_rtp() {
-    rm -f "${FILE_SDP}"
-    if [ -f "${FILE_MODULES}" ]; then
-        for id in $(cat "${FILE_MODULES}"); do
-            pactl unload-module "${id}" 2>/dev/null
-        done
-        rm -f "${FILE_MODULES}"
+ARCH="$(uname -m)"
+export LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:${ADDON_DIR}/libs/${ARCH}"
+
+reset_path() {
+    [ -n "$1" ] || exit 1
+    systemctl is-active --quiet "${SERVICE}"
+    rc=$?
+    systemctl stop "${SERVICE}" || exit 1
+    rm -rf "$1" || exit 1
+    if [ "$1" = "${SOLOIST}" ]; then
+        soloist_install
     fi
+    [ "${rc}" -eq 0 ] && exec systemctl start "${SERVICE}"
+    exit 0
+}
+
+stop_rtp() {
+    pactl list modules short 2>/dev/null | grep -F "${SERVICE}" | while read -r id _; do
+        pactl unload-module "${id}" 2>/dev/null
+    done
     if [ -f "${FILE_MULTICAST}" ]; then
         ip route del "$(cat "${FILE_MULTICAST}")/32" dev lo 2>/dev/null || true
         rm -f "${FILE_MULTICAST}"
@@ -37,81 +46,53 @@ stop_rtp() {
 start_rtp() {
     stop_rtp
 
-    RTP_ADDR="${multicast_ip:-224.0.0.56}"
-    RTP_PORT="${port:-34543}"
-    SINK_NAME="${SERVICE}"
+    rtp_addr="${rtp_addr:-224.0.0.56}"
+    rtp_port="${rtp_port:-34543}"
+    sink_name="${SERVICE}"
 
     ip link set lo multicast on 2>/dev/null || true
     sysctl -w net.ipv4.conf.lo.rp_filter=0 >/dev/null 2>&1 || true
-    if ip route replace "${RTP_ADDR}/32" dev lo 2>/dev/null; then
-        echo "${RTP_ADDR}" > "${FILE_MULTICAST}"
+    if ip route replace "${rtp_addr}/32" dev lo 2>/dev/null; then
+        echo "${rtp_addr}" > "${FILE_MULTICAST}"
     fi
 
-    id1=$(pactl load-module \
-                module-null-sink \
-                sink_name="${SINK_NAME}" \
-                format=s16be \
-                rate=44100 \
-                channels=2 \
-         ) || exit 1
-    echo "${id1}" > "${FILE_MODULES}"
+    (
+        set -e
 
-    id2=$(pactl load-module \
-                module-rtp-send \
-                source="${SINK_NAME}.monitor" \
-                source_ip=127.0.0.1 \
-                destination_ip="${RTP_ADDR}" \
-                port="${RTP_PORT}" \
-                loop=1 \
-                inhibit_auto_suspend=always \
-          ) || {
-        stop_rtp
-        exit 1
-    }
-    echo "${id2} ${id1}" > "${FILE_MODULES}"
+        pactl load-module module-null-sink \
+            sink_name="${sink_name}" format=s16be rate=44100 channels=2 >/dev/null
 
-    pactl suspend-sink "${SINK_NAME}" 0
+        pactl load-module module-rtp-send \
+            source="${sink_name}.monitor" source_ip=127.0.0.1 \
+            destination_ip="${rtp_addr}" port="${rtp_port}" \
+            loop=1 inhibit_auto_suspend=always >/dev/null
+    ) || exit 1
 
-    export PULSE_SINK="${SINK_NAME}"
-
-    cat > "${FILE_SDP}" <<EOF
-v=0
-o=- 0 0 IN IP4 127.0.0.1
-s=Soloist
-c=IN IP4 ${RTP_ADDR}
-t=0 0
-m=audio ${RTP_PORT} RTP/AVP 10
-a=rtpmap:10 L16/44100/2
-EOF
+    export PULSE_SINK="${sink_name}"
 }
 
-get_soloist() {
-    ARCH="$(uname -m)"
-    export LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:${ADDON_DIR}/libs/${ARCH}"
-
+soloist_info() {
     if [ ! -x "${SOLOIST}" ]; then
-        echo "soloist not found or not executable; downloading..."
-    else
-        "${SOLOIST}" --version >/dev/null 2>&1
-        rc=$?
-
-        if [ "${rc}" -eq 10 ]; then
-            echo "soloist requires an update; downloading..."
-        else
-            return 0
-        fi
+        echo "soloist is not installed at ${SOLOIST}"
+        return 0
     fi
 
+    "${SOLOIST}" --version 2>&1 || true
+    echo ""
+    LD_LIBRARY_PATH=/usr/lib ldd "${SOLOIST}" 2>&1 || true
+}
+
+soloist_install() {
+    if [ -x "${SOLOIST}" ]; then
+        return 0
+    fi
+
+    echo "soloist not found or not executable; downloading..."
+
     case "${ARCH}" in
-        arm)
-            arch="arm32"
-            ;;
-        aarch64)
-            arch="arm64"
-            ;;
-        x86_64)
-            arch="x86_64"
-            ;;
+        aarch64) arch="arm64" ;;
+        arm)     arch="arm32" ;;
+        x86_64)  arch="x86_64" ;;
         *)
             echo "Unsupported architecture: ${ARCH}"
             exit "${EXIT_NO_RESTART}"
@@ -119,67 +100,89 @@ get_soloist() {
     esac
 
     url="https://soloist-builds.spotifycdn.com/soloist_release_${arch}.tar.gz"
+    file_tar="${DIR_BIN}/soloist.tar.gz.tmp"
 
-    if ! curl -fsSL "${url}" | tar -xz -C "${DIR_BIN}"; then
-        echo "Failed to download or extract soloist"
-        exit 1
-    fi
+    (
+        set -e
 
-    if ! "${SOLOIST}" --version > "${FILE_INFO}.tmp"; then
-        echo "Failed to inspect downloaded soloist binary"
-        rm -f "${FILE_INFO}.tmp"
+        curl -fsSL "${url}" -o "${file_tar}"
+        tar -xzf "${file_tar}" -C "${DIR_BIN}"
+        rm -f "${file_tar}"
+        chmod +x "${SOLOIST}"
+    ) || {
+        echo "Failed to install soloist"
+        rm -f "${file_tar}" "${SOLOIST}"
         exit 1
-    fi
-    LD_LIBRARY_PATH=/usr/lib ldd "${SOLOIST}" >> "${FILE_INFO}.tmp" 2>&1
-    mv "${FILE_INFO}.tmp" "${FILE_INFO}"
+    }
 }
 
-case "${1:-}" in
+soloist_service() {
+    "${SOLOIST}" --version || exit 1
+
+    if [ ! -f "${DIR_DATA}/credentials/api_key" ]; then
+        echo "API key not found at ${DIR_DATA}/credentials/api_key; run setup-api-key first."
+        exit "${EXIT_NO_RESTART}"
+    fi
+
+    start_rtp
+
+    device_name="${device_name:-$(hostname)}"
+    "${SOLOIST}" \
+        --device-name "${device_name}" \
+        --initial-volume 100 \
+        --ws 127.0.0.1:0 \
+        --data-dir "${DIR_DATA}" \
+        --cache-dir "${DIR_CACHE}" &
+    pid=$!
+    trap 'kill -TERM "${pid}" 2>/dev/null' TERM INT
+    wait "${pid}"
+    rc=$?
+
+    if [ "${rc}" -eq 10 ]; then
+        echo "soloist is outdated; removing binary..."
+        rm -f "${SOLOIST}"
+    fi
+    exit "${rc}"
+}
+
+command="${1:-}"
+
+case "${command}" in
+    reset_api_key)
+        reset_path "${DIR_DATA}/credentials/api_key"
+        ;;
+    reset_cache)
+        reset_path "${DIR_CACHE}"
+        ;;
+    reset_data)
+        reset_path "${DIR_DATA}"
+        ;;
+    update)
+        reset_path "${SOLOIST}"
+        ;;
+    info)
+        soloist_info
+        exit 0
+        ;;
     stop_rtp)
         stop_rtp
         exit 0
         ;;
-    start|stop|restart)
-        exec systemctl "$1" "${SERVICE}"
-        ;;
-    update)
-        rm -f "${SOLOIST}" || exit 1
-        exec systemctl restart "${SERVICE}"
-        ;;
 esac
 
-get_soloist
+soloist_install
 
-case "${1:-}" in
+case "${command}" in
     ctl)
         exec "${SOLOIST}" "${@}" --data-dir "${DIR_DATA}"
         ;;
     service)
-        "$SOLOIST" --version
-
-        if [ ! -f "${DIR_DATA}/credentials/api_key" ]; then
-            echo "API key not found at ${DIR_DATA}/credentials/api_key; run setup-api-key first."
-            exit "${EXIT_NO_RESTART}"
-        fi
-
-        start_rtp
-
-        DEVICE_NAME="${device_name:-$(hostname)}"
-        exec "${SOLOIST}" \
-            --device-name "${DEVICE_NAME}" \
-            --initial-volume 100 \
-            --ws 127.0.0.1:0 \
-            --data-dir "${DIR_DATA}" \
-            --cache-dir "${DIR_CACHE}"
+        soloist_service
         ;;
     setup-api-key)
-        "${SOLOIST}" "${@}" --data-dir "${DIR_DATA}"
-        rc=$?
-        if [ "${rc}" -ne 0 ]; then
-            exit "${rc}"
-        fi
-        systemctl restart "${SERVICE}"
-        exit $?
+        "${SOLOIST}" "${@}" --data-dir "${DIR_DATA}" &&
+        exec systemctl restart "${SERVICE}"
+        exit 1
         ;;
     *)
         exec "${SOLOIST}" "${@}" --data-dir "${DIR_DATA}" --cache-dir "${DIR_CACHE}"

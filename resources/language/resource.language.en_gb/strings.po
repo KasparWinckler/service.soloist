@@ -3,91 +3,114 @@
 
 msgid ""
 msgstr ""
-"Language: en_GB\n"
-"MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Language: en_GB\n"
 
 msgctxt "#32000"
-msgid "General"
+msgid "Soloist"
 msgstr ""
 
 msgctxt "#32001"
-msgid "Spotify Connect"
+msgid "Configuration"
+msgstr ""
+
+msgctxt "#32002"
+msgid "Name"
+msgstr ""
+
+msgctxt "#32003"
+msgid "Spotify Connect device name (uses system hostname if empty)."
+msgstr ""
+
+msgctxt "#32004"
+msgid "RTP Address"
+msgstr ""
+
+msgctxt "#32005"
+msgid "RTP multicast destination IP address."
+msgstr ""
+
+msgctxt "#32006"
+msgid "RTP Port"
+msgstr ""
+
+msgctxt "#32007"
+msgid "RTP multicast destination UDP port."
 msgstr ""
 
 msgctxt "#32010"
-msgid "Set Spotify Soloist API key"
+msgid "API Key"
 msgstr ""
 
 msgctxt "#32011"
-msgid "Enter your Spotify Soloist developer API key. The service restarts after the key is saved."
+msgid "Set API Key"
 msgstr ""
 
 msgctxt "#32012"
-msgid "API key saved successfully."
+msgid "Enter your Spotify Soloist API key."
 msgstr ""
 
 msgctxt "#32013"
-msgid "Failed to save API key. Check the log for details."
+msgid "Reset API Key"
+msgstr ""
+
+msgctxt "#32014"
+msgid "Delete the stored API key."
 msgstr ""
 
 msgctxt "#32020"
-msgid "Device name"
+msgid "Version"
 msgstr ""
 
 msgctxt "#32021"
-msgid "Name shown in Spotify Connect. Leave blank to use the system hostname."
+msgid "Info"
+msgstr ""
+
+msgctxt "#32022"
+msgid "Show installed binary version and library status."
+msgstr ""
+
+msgctxt "#32023"
+msgid "Update"
+msgstr ""
+
+msgctxt "#32024"
+msgid "Download and install the latest Soloist build."
 msgstr ""
 
 msgctxt "#32030"
-msgid "RTP audio port"
+msgid "Storage"
 msgstr ""
 
 msgctxt "#32031"
-msgid "UDP port used to stream multicast audio from PulseAudio to Kodi."
+msgid "Reset Cache"
+msgstr ""
+
+msgctxt "#32032"
+msgid "Clear the playback cache."
+msgstr ""
+
+msgctxt "#32033"
+msgid "Reset Data"
+msgstr ""
+
+msgctxt "#32034"
+msgid "Delete all stored credentials and device state."
 msgstr ""
 
 msgctxt "#32040"
-msgid "RTP multicast address"
+msgid "Are you sure?"
 msgstr ""
 
 msgctxt "#32041"
-msgid "Local multicast IPv4 address used to stream audio from PulseAudio to Kodi."
+msgid "Done."
 msgstr ""
 
-msgctxt "#32050"
-msgid "Show Soloist binary info"
+msgctxt "#32042"
+msgid "Action failed."
 msgstr ""
 
-msgctxt "#32051"
-msgid "Display the Soloist version and dynamic dependency information from the last download."
-msgstr ""
-
-msgctxt "#32052"
-msgid "Soloist binary information is not available yet. It is created after a successful download."
-msgstr ""
-
-msgctxt "#32053"
-msgid "Soloist binary updated successfully."
-msgstr ""
-
-msgctxt "#32054"
-msgid "Soloist binary update failed. Check the log for details."
-msgstr ""
-
-msgctxt "#32055"
-msgid "Force binary update"
-msgstr ""
-
-msgctxt "#32056"
-msgid "Delete the cached Soloist binary and restart the service to download it again."
-msgstr ""
-
-msgctxt "#32060"
-msgid "System"
-msgstr ""
-
-msgctxt "#32061"
-msgid "Soloist binary"
+msgctxt "#32043"
+msgid "No output."
 msgstr ""

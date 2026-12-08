@@ -5,11 +5,13 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/bin/sh /storage/.kodi/addons/service.soloist/bin/soloist.sh service
-ExecStopPost=/bin/sh /storage/.kodi/addons/service.soloist/bin/soloist.sh stop_rtp
+SyslogIdentifier=%N
+ExecStart=/bin/sh /storage/.kodi/addons/%p/bin/soloist.sh service
+ExecStopPost=/bin/sh /storage/.kodi/addons/%p/bin/soloist.sh stop_rtp
 Restart=on-failure
-RestartSec=5
 RestartPreventExitStatus=2
+RestartSec=5
+TimeoutStopSec=5
 
 [Install]
 WantedBy=kodi.target

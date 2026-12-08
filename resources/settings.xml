@@ -4,48 +4,86 @@
 <settings version="1">
     <section id="service.soloist">
         <category id="general" label="32000" help="">
-            <group id="1" label="32001">
-                <setting id="device_name" type="string" label="32020" help="32021">
+
+            <group id="configuration" label="32001">
+                <setting id="device_name" type="string" label="32002" help="32003">
                     <level>0</level>
                     <default/>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
                     <control type="edit" format="string">
-                        <heading>32020</heading>
+                        <heading>32002</heading>
                     </control>
                 </setting>
-                <setting id="port" type="integer" label="32030" help="32031">
+
+                <setting id="rtp_addr" type="string" label="32004" help="32005">
+                    <level>2</level>
+                    <default>224.0.0.56</default>
+                    <constraints>
+                        <allowempty>false</allowempty>
+                    </constraints>
+                    <control type="edit" format="ip">
+                        <heading>32004</heading>
+                    </control>
+                </setting>
+
+                <setting id="rtp_port" type="integer" label="32006" help="32007">
                     <level>2</level>
                     <default>34543</default>
                     <constraints>
                         <minimum>1024</minimum>
                         <maximum>65535</maximum>
+                        <step>1</step>
                     </constraints>
                     <control type="edit" format="integer">
-                        <heading>32030</heading>
+                        <heading>32006</heading>
                     </control>
                 </setting>
-                <setting id="setup_api_key" type="action" label="32010" help="32011">
+            </group>
+
+            <group id="api_key" label="32010">
+                <setting id="setup_api_key" type="action" label="32011" help="32012">
                     <level>0</level>
-                    <data>RunScript(service.soloist, setup-api-key)</data>
+                    <data>RunScript(service.soloist,setup-api-key)</data>
+                    <control type="button" format="action"/>
+                </setting>
+
+                <setting id="reset_api_key" type="action" label="32013" help="32014">
+                    <level>0</level>
+                    <data>RunScript(service.soloist,reset_api_key)</data>
                     <control type="button" format="action"/>
                 </setting>
             </group>
-        </category>
-        <category id="system" label="32060" help="">
-            <group id="2" label="32061">
-                <setting id="show_info" type="action" label="32050" help="32051">
+
+            <group id="version" label="32020">
+                <setting id="info" type="action" label="32021" help="32022">
                     <level>0</level>
-                    <data>RunScript(service.soloist, show-info)</data>
+                    <data>RunScript(service.soloist,info)</data>
                     <control type="button" format="action"/>
                 </setting>
-                <setting id="force_update" type="action" label="32055" help="32056">
+
+                <setting id="update" type="action" label="32023" help="32024">
                     <level>0</level>
-                    <data>RunScript(service.soloist, force-update)</data>
+                    <data>RunScript(service.soloist,update)</data>
                     <control type="button" format="action"/>
                 </setting>
             </group>
+
+            <group id="storage" label="32030">
+                <setting id="reset_cache" type="action" label="32031" help="32032">
+                    <level>2</level>
+                    <data>RunScript(service.soloist,reset_cache)</data>
+                    <control type="button" format="action"/>
+                </setting>
+
+                <setting id="reset_data" type="action" label="32033" help="32034">
+                    <level>2</level>
+                    <data>RunScript(service.soloist,reset_data)</data>
+                    <control type="button" format="action"/>
+                </setting>
+            </group>
+
         </category>
     </section>
 </settings>
