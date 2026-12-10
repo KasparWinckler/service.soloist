@@ -11,6 +11,7 @@ import xbmc
 import xbmcaddon
 import xbmcgui
 import xbmcvfs
+from websockets.sync.client import connect
 
 ADDON = xbmcaddon.Addon()
 ADDON_ID = ADDON.getAddonInfo("id")
@@ -388,8 +389,6 @@ def handle_event(player, event):
 
 
 def run_observer(monitor, player):
-    from websockets.sync.client import connect
-
     while not monitor.abortRequested():
         ws_url = read_ws_url()
         if not ws_url:
