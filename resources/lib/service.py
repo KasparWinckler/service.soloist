@@ -3,7 +3,6 @@
 
 import json
 import os
-import queue
 import subprocess
 import threading
 from enum import Enum, auto
@@ -124,7 +123,8 @@ class SoloistPlayer(xbmc.Player):
         self.tag = self.item.getMusicInfoTag()
 
         self.lock = threading.Lock()
-        self.sync_queue = queue.Queue()
+        self.sync_needed = threading.Event()
+        self.metadata_needed = threading.Event()
 
         self.systemctl_cond = threading.Condition()
         self.systemctl_action = None
@@ -193,7 +193,10 @@ class SoloistPlayer(xbmc.Player):
         self.systemctl_thread.join(timeout=2.0)
 
     def request_sync(self, cmd="sync"):
-        self.sync_queue.put(cmd)
+        if cmd == "metadata":
+            self.metadata_needed.set()
+        else:
+            self.sync_needed.set()
 
     def send_command(self, command, **kwargs):
         with self.lock:
@@ -450,15 +453,12 @@ def run():
     observer.start()
 
     while not monitor.abortRequested():
-        while True:
-            try:
-                cmd = player.sync_queue.get_nowait()
-            except queue.Empty:
-                break
-            if cmd == "metadata":
-                player.apply_metadata()
-            else:
-                player.sync()
+        if player.metadata_needed.is_set():
+            player.metadata_needed.clear()
+            player.apply_metadata()
+        if player.sync_needed.is_set():
+            player.sync_needed.clear()
+            player.sync()
 
         if monitor.waitForAbort(0.1):
             break
