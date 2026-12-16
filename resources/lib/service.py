@@ -412,6 +412,7 @@ def run_observer(monitor, player):
                 player.ws = None
                 player.is_active = False
                 player.is_playing = False
+                player.track_uri = None
             if not monitor.abortRequested():
                 player.request_sync()
 
