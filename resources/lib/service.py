@@ -6,6 +6,7 @@ import os
 import queue
 import subprocess
 import threading
+from enum import Enum, auto
 
 import xbmc
 import xbmcaddon
@@ -24,6 +25,13 @@ WS_PORT_FILE = os.path.join(ADDON_DATA, "data", "ws.port")
 
 DEFAULT_ART = {"thumb": ADDON_ICON, "icon": ADDON_ICON, "fanart": ADDON_FANART}
 COVER_SIZES = ("xlarge", "large", "default", "small")
+
+
+class State(Enum):
+    IDLE = auto()
+    STARTING = auto()
+    PLAYING = auto()
+    BLOCKED = auto()
 
 
 def log(msg, level=xbmc.LOGINFO):
@@ -69,17 +77,27 @@ def parse_item(item):
 class SoloistPlayer(xbmc.Player):
     """Bridges Spotify Soloist (WebSocket + PulseAudio RTP) and Kodi's player.
 
-    Flag            | Tracks / Why it cannot be derived
-    ----------------|-------------------------------------------------------------
-    is_active       | Spotify Connect selected this device (wakes PulseAudio sink
-                    | before soloist can transition to "playing").
-    is_playing      | Soloist WebSocket status == "playing".
-    is_starting     | self.play() called, awaiting onAVStarted() (prevents
-                    | duplicate play() calls while inputstream.ffmpeg buffers).
-    was_soloist     | Kodi was playing Soloist (Kodi clears getPlayingFile()
-                    | before onPlayBackStopped(), so is_soloist() is False).
-    service_stopped | service.soloist stopped while local media plays; triggers
-                    | service restart when local playback finishes.
+    Kodi playback ownership state machine:
+
+               WS: active & playing
+               [unsuspend + play()]
+        ┌──────────────────────────────┐
+        │                              ▼
+    ┌───────┐  WS: !active [stop()]  ┌──────────┐
+    │ IDLE  │◄───────────────────────┤ STARTING │
+    └───┬───┘                        └────┬─────┘
+      ▲ │                                 │ onAVStarted (soloist)
+      │ │                                 ▼
+      │ │  onAVStarted (local)       ┌─────────┐
+      │ │  [systemctl stop]          │ PLAYING │
+      │ ├───────────────────────────►└────┬────┘
+      │ │                                 │
+      │ │  onAVStarted (local)            │ WS: !active [stop()]
+      │ │  [systemctl stop]               │ user stop [deactivate]
+      │ ▼                                 ▼
+    ┌─────────┐  playback finished   ┌─────────┐
+    │ BLOCKED ├─────────────────────►│  IDLE   │
+    └─────────┘  [systemctl start]   └─────────┘
     """
 
     def __init__(self, monitor):
@@ -88,14 +106,14 @@ class SoloistPlayer(xbmc.Player):
         self.ws = None
         self.is_active = False
         self.is_playing = False
-        self.is_starting = False
-        self.was_soloist = False
         self.track_uri = None
         self.pending_metadata = None
         self.rtp_url = self.read_rtp_url()
 
         was_soloist = self.is_soloist()
-        self.service_stopped = self.isPlaying() and not was_soloist
+        self.state = (
+            State.BLOCKED if (self.isPlaying() and not was_soloist) else State.IDLE
+        )
 
         self.item = xbmcgui.ListItem(offscreen=True)
         self.item.setMimeType("application/sdp")
@@ -118,7 +136,7 @@ class SoloistPlayer(xbmc.Player):
 
         if was_soloist:
             self.stop()
-        if self.service_stopped:
+        if self.state is State.BLOCKED:
             self.systemctl("stop")
 
     @staticmethod
@@ -234,14 +252,17 @@ class SoloistPlayer(xbmc.Player):
 
         with self.lock:
             if not self.is_active:
-                if self.is_starting or self.was_soloist or self.is_soloist():
-                    self.is_starting = False
-                    self.was_soloist = False
+                if self.state in (State.STARTING, State.PLAYING) or self.is_soloist():
+                    self.state = State.IDLE
                     action = "stop"
-            elif not self.is_starting and not self.isPlaying() and self.ws is not None:
+            elif (
+                self.state is State.IDLE
+                and not self.isPlaying()
+                and self.ws is not None
+            ):
                 wake_sink = True
                 if self.is_playing:
-                    self.is_starting = True
+                    self.state = State.STARTING
                     rtp_url = self.rtp_url
                     self.item.setPath(rtp_url)
                     action = "play"
@@ -261,16 +282,14 @@ class SoloistPlayer(xbmc.Player):
 
     def onAVStarted(self):
         with self.lock:
-            self.is_starting = False
             if self.is_soloist():
-                self.was_soloist = True
+                self.state = State.PLAYING
                 return
 
-            self.was_soloist = False
             self.is_active = False
             self.is_playing = False
-            if not self.service_stopped:
-                self.service_stopped = True
+            if self.state is not State.BLOCKED:
+                self.state = State.BLOCKED
                 self.systemctl("stop")
 
     def on_playback_finish(self, user_stopped=False):
@@ -287,16 +306,18 @@ class SoloistPlayer(xbmc.Player):
         should_start = False
 
         with self.lock:
-            was_soloist = self.was_soloist or self.is_starting
-            self.is_starting = False
-            self.was_soloist = False
+            prev_state = self.state
+            self.state = State.IDLE
 
-            if user_stopped and was_soloist and self.is_active:
+            if (
+                user_stopped
+                and prev_state in (State.STARTING, State.PLAYING)
+                and self.is_active
+            ):
                 self.is_active = False
                 self.is_playing = False
                 should_deactivate = True
-            elif self.service_stopped:
-                self.service_stopped = False
+            elif prev_state is State.BLOCKED:
                 should_start = True
 
         if should_deactivate:
@@ -332,16 +353,14 @@ class SoloistMonitor(xbmc.Monitor):
         with self.player.lock:
             self.player.rtp_url = self.player.read_rtp_url(new_config)
             if (
-                self.player.is_starting
-                or self.player.was_soloist
+                self.player.state in (State.STARTING, State.PLAYING)
                 or self.player.is_soloist()
             ):
                 self.player.is_active = False
                 self.player.is_playing = False
-                self.player.is_starting = False
-                self.player.was_soloist = False
+                self.player.state = State.IDLE
                 self.player.request_sync()
-            if not self.player.service_stopped:
+            if self.player.state is not State.BLOCKED:
                 self.player.systemctl("restart")
 
 
