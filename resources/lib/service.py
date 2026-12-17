@@ -5,12 +5,14 @@ import json
 import os
 import subprocess
 import threading
+import urllib.request
 from enum import Enum, auto
 
 import xbmc
 import xbmcaddon
 import xbmcgui
 import xbmcvfs
+from PIL import Image
 from websockets.sync.client import connect
 
 ADDON = xbmcaddon.Addon()
@@ -21,6 +23,7 @@ ADDON_DATA = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
 
 WS_ADDR_FILE = os.path.join(ADDON_DATA, "data", "ws.addr")
 WS_PORT_FILE = os.path.join(ADDON_DATA, "data", "ws.port")
+FANART_DIR = "/tmp/service.soloist.fanart"
 
 DEFAULT_ART = {"thumb": ADDON_ICON, "icon": ADDON_ICON, "fanart": ADDON_FANART}
 COVER_SIZES = ("xlarge", "large", "default", "small")
@@ -68,9 +71,29 @@ def parse_item(item):
         if c.get("size") and c.get("url")
     }
     thumb = next((covers[size] for size in COVER_SIZES if size in covers), "")
-    art = {"thumb": thumb, "icon": thumb, "fanart": thumb} if thumb else DEFAULT_ART
+    art = {"thumb": thumb, "icon": thumb, "fanart": ""} if thumb else DEFAULT_ART
 
     return title, ", ".join(artists), album, art
+
+
+def fanart_path(url):
+    return os.path.join(FANART_DIR, f"{url.rsplit('/', 1)[-1]}.jpg")
+
+
+def cleanup_fanart(keep=None):
+    try:
+        keep_set = set(keep) if keep else set()
+        for name in os.listdir(FANART_DIR):
+            path = os.path.join(FANART_DIR, name)
+            if path not in keep_set:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+        if not keep_set:
+            os.rmdir(FANART_DIR)
+    except OSError:
+        pass
 
 
 class SoloistPlayer(xbmc.Player):
@@ -134,6 +157,13 @@ class SoloistPlayer(xbmc.Player):
         )
         self.systemctl_thread.start()
 
+        self.fanart_cond = threading.Condition()
+        self.fanart_job = None
+        self.fanart_prefetch = None
+        self.fanart_closing = False
+        self.fanart_thread = threading.Thread(target=self.fanart_worker, daemon=True)
+        self.fanart_thread.start()
+
         if was_soloist:
             self.stop()
         if self.state is State.BLOCKED:
@@ -179,6 +209,77 @@ class SoloistPlayer(xbmc.Player):
                 self.systemctl_action = action
                 self.systemctl_cond.notify()
 
+    def fanart_worker(self):
+        while True:
+            with self.fanart_cond:
+                while (
+                    self.fanart_job is None
+                    and self.fanart_prefetch is None
+                    and not self.fanart_closing
+                ):
+                    self.fanart_cond.wait()
+                if self.fanart_closing:
+                    return
+                if self.fanart_job is not None:
+                    uri, meta = self.fanart_job
+                    self.fanart_job = None
+                    url = meta[3]["thumb"]
+                else:
+                    uri, meta = None, None
+                    url = self.fanart_prefetch
+                    self.fanart_prefetch = None
+
+            target = fanart_path(url)
+            try:
+                if not os.path.exists(target):
+                    os.makedirs(FANART_DIR, exist_ok=True)
+                    with (
+                        urllib.request.urlopen(url, timeout=3.0) as resp,
+                        Image.open(resp) as img,
+                    ):
+                        img = img.convert("RGB")
+                        w, h = img.size
+                        new_w = max(w, int(h * 16 / 9))
+                        canvas = Image.new("RGB", (new_w, h), (0, 0, 0))
+                        canvas.paste(img, ((new_w - w) // 2, 0))
+                        tmp = f"{target}.tmp"
+                        canvas.save(tmp, "JPEG", optimize=True)
+                        os.replace(tmp, target)
+                    keep = [target, self.item.getArt("fanart")]
+                    with self.fanart_cond:
+                        if self.fanart_prefetch:
+                            keep.append(fanart_path(self.fanart_prefetch))
+                    cleanup_fanart(keep=keep)
+            except Exception as e:
+                log(f"Failed to build fanart: {e}", xbmc.LOGDEBUG)
+                continue
+
+            if uri is not None:
+                with self.lock:
+                    if self.track_uri == uri and not self.pending_metadata:
+                        title, artist, album, art = meta
+                        self.pending_metadata = (
+                            title,
+                            artist,
+                            album,
+                            {**art, "fanart": target},
+                        )
+                        self.request_sync("metadata")
+
+    def request_fanart(self, uri, meta):
+        with self.fanart_cond:
+            if not self.fanart_closing:
+                self.fanart_job = (uri, meta)
+                self.fanart_cond.notify()
+
+    def prefetch_fanart(self, url):
+        if os.path.exists(fanart_path(url)):
+            return
+        with self.fanart_cond:
+            if not self.fanart_closing:
+                self.fanart_prefetch = url
+                self.fanart_cond.notify()
+
     def close(self):
         with self.lock:
             ws = self.ws
@@ -190,7 +291,12 @@ class SoloistPlayer(xbmc.Player):
         with self.systemctl_cond:
             self.systemctl_closing = True
             self.systemctl_cond.notify()
+        with self.fanart_cond:
+            self.fanart_closing = True
+            self.fanart_cond.notify()
         self.systemctl_thread.join(timeout=2.0)
+        self.fanart_thread.join(timeout=2.0)
+        cleanup_fanart()
 
     def request_sync(self, cmd="sync"):
         if cmd == "metadata":
@@ -230,12 +336,21 @@ class SoloistPlayer(xbmc.Player):
         if self.monitor.abortRequested():
             return
         with self.lock:
+            uri = self.track_uri
             meta = self.pending_metadata
             self.pending_metadata = None
         if not meta:
             return
 
         title, artist, album, art = meta
+        if art is not DEFAULT_ART and art["thumb"] and not art["fanart"]:
+            target = fanart_path(art["thumb"])
+            if os.path.exists(target):
+                art = {**art, "fanart": target}
+            else:
+                art = {**art, "fanart": self.item.getArt("fanart")}
+                self.request_fanart(uri, meta)
+
         self.item.setLabel(title)
         self.item.setArt(art)
         self.tag.setTitle(title)
@@ -408,6 +523,12 @@ def handle_event(player, event):
                 player.request_sync()
         case {"type": "track_changed", "item": item}:
             player.update_metadata(item)
+        case {"type": "queue_changed", "upcoming": [next_entry, *_]}:
+            next_item = next_entry.get("item") if isinstance(next_entry, dict) else None
+            if next_item:
+                _, _, _, next_art = parse_item(next_item)
+                if next_art is not DEFAULT_ART and next_art["thumb"]:
+                    player.prefetch_fanart(next_art["thumb"])
 
 
 def run_observer(monitor, player):
