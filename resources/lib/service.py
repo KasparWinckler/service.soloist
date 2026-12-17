@@ -138,9 +138,6 @@ class SoloistPlayer(xbmc.Player):
         )
 
         self.item = xbmcgui.ListItem(offscreen=True)
-        self.item.setMimeType("application/sdp")
-        self.item.setProperty("inputstream", "inputstream.ffmpeg")
-        self.item.setProperty("isrealtimestream", "true")
         self.item.setLabel("Spotify Connect")
         self.item.setArt(DEFAULT_ART)
         self.tag = self.item.getMusicInfoTag()
