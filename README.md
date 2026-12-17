@@ -5,10 +5,10 @@ Turn your **LibreELEC** Kodi box into a seamless **Spotify Connect** speaker. Ju
 ## Why It Just Works
 
 * **Instant Spotify Connect:** Select your Kodi box right from the Spotify app and music starts playing through your TV or speakers at the audio quality configured in your Spotify app.
-* **Full TV Display:** Shows the song title, artist, album, and cover art right on your Kodi screen.
+* **Full TV Display:** Shows the song title, artist, album, square cover art, and a full-screen 16:9 widescreen background on your Kodi screen.
 * **Plays Nice with Movies & TV:** Start a movie or show in Kodi and Spotify automatically steps aside—once you're done watching, it's ready for music again.
 * **Works with Your Remote:** Pressing Stop on your Kodi remote cleanly stops Spotify too.
-* **Zero Maintenance:** Automatically downloads and updates Spotify's official [Soloist](https://developer.spotify.com/documentation/soloist) player for your device (`arm32`, `arm64`, or `x86_64`).
+* **Easy Maintenance:** Automatically downloads Spotify's official [Soloist](https://developer.spotify.com/documentation/soloist) player for your device (`arm32`, `arm64`, or `x86_64`), with one-click updates in the add-on settings whenever a 90-day build expires.
 
 ---
 
@@ -32,15 +32,17 @@ Turn your **LibreELEC** Kodi box into a seamless **Spotify Connect** speaker. Ju
 ## Optional Settings
 
 * **Device name:** Change the name shown in your Spotify app (defaults to your LibreELEC hostname).
-* **Update / Info / Reset:** Easily update the player, check its version, or reset your key and cache right from the add-on settings.
+* **RTP address & port:** Customize the local multicast address and port (defaults to `224.0.0.56:34543`).
+* **Update / Info / Reset:** Update the Soloist binary, check build and library diagnostics, or reset your API key, cache, and data right from the add-on settings.
 
 ---
 
 ## Under the Hood (For Tinkerers)
 
-* **Audio routing:** Streams uncompressed 16-bit / 44.1 kHz PCM from `soloist` via a local PulseAudio null sink and isolated loopback RTP multicast (`224.0.0.56:34543`) directly into Kodi's `inputstream.ffmpeg` player—avoiding ICMP port-unreachable log floods without leaking multicast traffic onto your home network.
-* **Architecture support:** Bundles `libatomic.so.1` compiled from the official [LibreELEC toolchain](https://github.com/KasparWinckler/LibreELEC.tv/tree/libatomic) so all architectures (like Raspberry Pi) work out of the box.
+* **Audio routing:** Streams uncompressed 16-bit / 44.1 kHz PCM from `soloist` via a local PulseAudio null sink and isolated loopback RTP multicast (`224.0.0.56:34543`) directly into Kodi's native audio player (`PAPlayer`)—avoiding ICMP port-unreachable log floods without leaking multicast traffic onto your home network.
+* **Metadata & fanart:** Subscribes to `soloist`'s local WebSocket API for real-time track updates and pre-renders letterboxed 16:9 fanart in `/tmp` so cover transitions never crop or flash.
+* **Architecture support:** Bundles `libatomic.so.1` compiled from the official [LibreELEC toolchain](https://github.com/KasparWinckler/LibreELEC.tv/tree/libatomic) so all architectures (such as Raspberry Pi) work out of the box.
 
 ## License
 
-Licensed under the [GPL-3.0-or-later](LICENSE).
+Licensed under the [GPL-3.0-or-later](LICENSE). Spotify and Spotify Soloist are trademarks of Spotify AB; see the [Spotify Soloist documentation](https://developer.spotify.com/documentation/soloist) for terms and third-party notices.
